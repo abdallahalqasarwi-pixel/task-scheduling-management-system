@@ -1,0 +1,185 @@
+@using task_scheduling_management_system.Models
+@{
+    ViewData["Title"] = "Algorithm Showdown";
+    var dpResult = ViewBag.DPResult as DPResult ?? new DPResult();
+    var greedyResult = ViewBag.GreedyResult as GreedyResult ?? new GreedyResult();
+    double runtimeDiff = dpResult.ExecutionSeconds - greedyResult.ExecutionSeconds;
+    double improvement = dpResult.MaxProductivity - greedyResult.TotalProductivity;
+    string improvementText = improvement > 0 ? $"+{improvement:F2}" : improvement == 0 ? "Same" : improvement.ToString("F2");
+    string improvementColor = improvement >= 0 ? "var(--success)" : "var(--accent)";
+    double maxTime = ViewBag.MaxTime is double mt ? mt : 0;
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <span class="pill">DP vs Greedy</span>
+            <h1>Algorithm showdown</h1>
+            <p class="lead">See how the optimal DP schedule stacks up against the fast greedy picker across value and runtime.</p>
+        </div>
+        <div class="floating-meta">
+            <span class="pill"><strong>@maxTime.ToString("F1")h</strong> budget</span>
+            <a href="@Url.Action("DynamicProgramming", "Scheduler")" class="btn ghost">View DP table</a>
+            <a href="@Url.Action("Index", "Tasks")" class="btn ghost">Back to tasks</a>
+        </div>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">DP productivity</div>
+        <div class="stat-value" style="color:var(--glow);">@dpResult.MaxProductivity</div>
+        <span class="badge">Optimal</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Greedy productivity</div>
+        <div class="stat-value" style="color:var(--accent);">@greedyResult.TotalProductivity</div>
+        <span class="badge">Heuristic</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Improvement</div>
+        <div class="stat-value" style="color:@improvementColor;">@improvementText</div>
+        <span class="badge">DP minus Greedy</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Runtime gap (s)</div>
+        <div class="stat-value" style="font-size:1.4rem; color:@(runtimeDiff <= 0 ? "var(--success)" : "var(--accent)");">
+            @(runtimeDiff >= 0 ? $"+{runtimeDiff:F6}" : runtimeDiff.ToString("F6"))
+        </div>
+        <span class="badge">@((runtimeDiff <= 0) ? "DP faster" : "Greedy faster")</span>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Dynamic programming</h2>
+                <p class="panel-sub">Exact optimum using a single array.</p>
+            </div>
+            <span class="badge">O(n * T)</span>
+        </div>
+
+        @if (dpResult.SelectedTasks.Count > 0)
+        {
+            double dpTotalTime = 0;
+            for (int i = 0; i < dpResult.SelectedTasks.Count; i++)
+            {
+                var task = dpResult.SelectedTasks[i];
+                if (task is not null)
+                {
+                    dpTotalTime += task.TimeRequired;
+                }
+            }
+
+            <div class="table-wrap" style="margin-bottom:0.75rem;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Task</th>
+                            <th>Time</th>
+                            <th>Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < dpResult.SelectedTasks.Count; i++)
+                        {
+                            var task = dpResult.SelectedTasks[i];
+                            if (task is not null)
+                            {
+                                <tr>
+                                    <td>@task.Name</td>
+                                    <td>@task.TimeRequired.ToString("F1")h</td>
+                                    <td>@task.ProductivityValue</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="floating-meta">
+                <span class="pill">Time used: @dpTotalTime.ToString("F1") / @maxTime.ToString("F1")h</span>
+                <span class="pill">Total value: @dpResult.MaxProductivity</span>
+            </div>
+        }
+        else
+        {
+            <p class="panel-sub">No tasks selected.</p>
+        }
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Greedy picker</h2>
+                <p class="panel-sub">Single-pass, first-fit sweep using the current task order.</p>
+            </div>
+            <span class="badge">O(n)</span>
+        </div>
+
+        @if (greedyResult.SelectedTasks.Count > 0)
+        {
+            <div class="table-wrap" style="margin-bottom:0.75rem;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Task</th>
+                            <th>Time</th>
+                            <th>Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < greedyResult.SelectedTasks.Count; i++)
+                        {
+                            var task = greedyResult.SelectedTasks[i];
+                            if (task is not null)
+                            {
+                                <tr>
+                                    <td>@task.Name</td>
+                                    <td>@task.TimeRequired.ToString("F1")h</td>
+                                    <td>@task.ProductivityValue</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="floating-meta">
+                <span class="pill">Time used: @greedyResult.TotalTime.ToString("F1") / @maxTime.ToString("F1")h</span>
+                <span class="pill">Total value: @greedyResult.TotalProductivity</span>
+            </div>
+        }
+        else
+        {
+            <p class="panel-sub">No tasks selected.</p>
+        }
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Execution time</h2>
+            <p class="panel-sub">A quick glance at how long each algorithm took.</p>
+        </div>
+    </div>
+    <div class="grid-2">
+        <div class="panel" style="padding:1rem;">
+            <div class="panel-sub">DP time</div>
+            <div class="stat-value" style="font-size:1.5rem; color:var(--glow);">@dpResult.ExecutionSeconds.ToString("F6") s</div>
+            <span class="badge">More work, optimal result</span>
+        </div>
+        <div class="panel" style="padding:1rem;">
+            <div class="panel-sub">Greedy time</div>
+            <div class="stat-value" style="font-size:1.5rem; color:var(--accent);">@greedyResult.ExecutionSeconds.ToString("F6") s</div>
+            <span class="badge">Faster, heuristic</span>
+        </div>
+    </div>
+</div>
+
+<div class="floating-meta" style="gap:0.75rem;">
+    <a href="@Url.Action("DynamicProgramming", "Scheduler")" class="btn ghost">Back to DP</a>
+    <a href="@Url.Action("Index", "Tasks")" class="btn ghost">Manage tasks</a>
+</div>

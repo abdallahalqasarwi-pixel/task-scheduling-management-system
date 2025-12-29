@@ -1,0 +1,189 @@
+@using task_scheduling_management_system.Models
+@using task_scheduling_management_system.DataStructures
+@model DPResult
+
+@{
+    ViewData["Title"] = "Dynamic Programming";
+    double maxHours = ViewBag.MaxTimeHours is double h ? h : 8;
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <span class="pill">0/1 Knapsack</span>
+            <h1>Dynamic Programming lab</h1>
+            <p class="lead">Pressure-test the optimal schedule with a compact DP array and watch how capacity shifts change the chosen tasks.</p>
+        </div>
+        <div class="floating-meta">
+            <span class="pill"><strong>@maxHours.ToString("F1")h</strong> available</span>
+            <a class="btn ghost" href="@Url.Action("Comparison", "Scheduler", new { hours = maxHours })">Compare vs greedy</a>
+        </div>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Max productivity</div>
+        <div class="stat-value">@Model.MaxProductivity</div>
+        <span class="badge">Optimal DP score</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tasks selected</div>
+        <div class="stat-value">@Model.SelectedTasks.Count</div>
+        <span class="badge">Chosen from backlog</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Time budget</div>
+        <div class="stat-value">@maxHours.ToString("F1")h</div>
+        <span class="badge">Current constraint</span>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Adjust your capacity</h2>
+                <p class="panel-sub">Dial the available hours and rerun the DP to see how the selection pivots.</p>
+            </div>
+        </div>
+        <form method="get" action="@Url.Action("DynamicProgramming", "Scheduler")">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="hours">Total hours available</label>
+                    <input id="hours" name="hours" type="number" min="0.5" step="0.5" value="@maxHours" />
+                </div>
+            </div>
+            <button type="submit" class="btn primary">Recalculate</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Recurrence + rules</h2>
+                <p class="panel-sub">The single array DP with reverse time loop keeps memory light.</p>
+            </div>
+            <span class="badge">dp[t]</span>
+        </div>
+        <code>dp[t] = max(dp[t], dp[t - time[i]] + value[i])</code>
+        <ul class="muted" style="margin-left:1.2rem; margin-top:0.75rem; line-height:1.8;">
+            <li>Loop time from budget down to time[i] to avoid reusing a task.</li>
+            <li>dp[t] tracks best productivity for exact t (0.5h units).</li>
+            <li>Complexity: O(n * T) time, O(T) space.</li>
+        </ul>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">Optimal line-up</h2>
+            <p class="panel-sub">What the DP keeps and how it fills your schedule.</p>
+        </div>
+    </div>
+
+    @if (Model.SelectedTasks.Count > 0)
+    {
+        double totalTime = 0;
+        double totalProductivity = 0;
+        for (int i = 0; i < Model.SelectedTasks.Count; i++)
+        {
+            var task = Model.SelectedTasks[i];
+            if (task is not null)
+            {
+                totalTime += task.TimeRequired;
+                totalProductivity += task.ProductivityValue;
+            }
+        }
+
+        <div class="table-wrap" style="margin-bottom:1rem;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Task</th>
+                        <th>Time</th>
+                        <th>Productivity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < Model.SelectedTasks.Count; i++)
+                    {
+                        var task = Model.SelectedTasks[i];
+                        if (task is not null)
+                        {
+                            <tr>
+                                <td>@task.Name</td>
+                                <td>@task.TimeRequired.ToString("F1")h</td>
+                                <td>@task.ProductivityValue</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="grid-2" style="margin-top:0.5rem;">
+            <div class="panel" style="padding:1rem;">
+                <div class="panel-sub">Time used</div>
+                <div class="stat-value" style="font-size:1.4rem;">@totalTime.ToString("F1") / @ViewBag.MaxTime.ToString("F1")h</div>
+                <div class="progress">
+                    <div class="progress-fill" style="width:@(Math.Min((totalTime / (double)ViewBag.MaxTime * 100), 100))%;"></div>
+                </div>
+            </div>
+            <div class="panel" style="padding:1rem;">
+                <div class="panel-sub">Total productivity</div>
+                <div class="stat-value" style="font-size:1.4rem; color:var(--glow);">@totalProductivity</div>
+                <span class="badge">Sum of selected tasks</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="panel" style="background:rgba(255,255,255,0.04); border:1px dashed var(--border);">
+            <p class="panel-sub">No tasks fit within the current time constraint.</p>
+        </div>
+    }
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2 class="panel-title">DP array snapshot</h2>
+            <p class="panel-sub">Best productivity for every discrete time slot.</p>
+        </div>
+        <span class="badge">Final state</span>
+    </div>
+
+    @if (Model.DPArray != null && Model.DPArray.Length > 0)
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time unit</th>
+                        <th>dp[t]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int t = 0; t < Model.DPArray.Length; t++)
+                    {
+                        <tr>
+                            <td>@t</td>
+                            <td style="text-align:right;">@Model.DPArray[t]</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <p class="panel-sub">DP array is not available.</p>
+    }
+</div>
+
+<div class="floating-meta" style="gap:0.75rem;">
+    <a href="@Url.Action("Comparison", "Scheduler", new { hours = maxHours })" class="btn ghost">Compare vs greedy</a>
+    <a href="@Url.Action("Index", "Tasks")" class="btn ghost">Back to tasks</a>
+</div>

@@ -1,0 +1,163 @@
+@using task_scheduling_management_system.DataStructures
+@using task_scheduling_management_system.Models
+@model DynamicArray<TaskItem>
+
+@{
+    ViewData["Title"] = "Task Console";
+    double availableHours = ViewBag.AvailableHours is double hours ? hours : 0;
+}
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <span class="pill">Backlog control</span>
+            <h1>Task cockpit</h1>
+            <p class="lead">Orchestrate study sprints, import .txt manifests, and tune the workload before running the DP or greedy schedulers.</p>
+        </div>
+        <div class="floating-meta">
+            <span class="pill"><strong>@Model.Count</strong> open tasks</span>
+            <span class="pill"><strong>@availableHours.ToString("F1")h</strong> free time</span>
+        </div>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Queue size</div>
+        <div class="stat-value">@Model.Count</div>
+        <span class="badge">Tasks waiting</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Available hours</div>
+        <div class="stat-value">@availableHours.ToString("F1")h</div>
+        <span class="badge">Capacity you set</span>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Next step</div>
+        <div class="stat-value" style="font-size:1.1rem;">Prep for DP or Greedy</div>
+        <span class="badge">Switch tabs above</span>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Import a task manifest</h2>
+                <p class="panel-sub">Drop in the txt file that lists tasks, durations, and productivity values.</p>
+            </div>
+            <span class="badge">.txt</span>
+        </div>
+        <form method="post" action="@Url.Action("Upload", "Tasks")" enctype="multipart/form-data">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="file">Select file</label>
+                    <input type="file" id="file" name="file" accept=".txt" required>
+                </div>
+            </div>
+            <button type="submit" class="btn primary">Upload manifest</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Add a single task</h2>
+                <p class="panel-sub">Log an individual task when you are experimenting with the algorithms.</p>
+            </div>
+            <span class="badge">Manual</span>
+        </div>
+        <form method="post" action="@Url.Action("AddTask", "Tasks")">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="name">Task name</label>
+                    <input type="text" id="name" name="name" placeholder="Research algorithms" required>
+                </div>
+                <div class="form-group">
+                    <label for="timeRequired">Time required (hours)</label>
+                    <input type="number" id="timeRequired" name="timeRequired" min="0.5" step="0.5" placeholder="2.5" required>
+                </div>
+                <div class="form-group">
+                    <label for="productivityValue">Productivity value</label>
+                    <input type="number" id="productivityValue" name="productivityValue" min="1" step="0.1" placeholder="80" required>
+                </div>
+            </div>
+            <div class="floating-meta">
+                <button type="submit" class="btn primary">Add task</button>
+                <span class="pill">Higher value = higher priority</span>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Count > 0)
+{
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">Backlog</h2>
+                <p class="panel-sub">Tune or delete items before scheduling.</p>
+            </div>
+            <div class="floating-meta">
+                <form method="post" action="@Url.Action("Download", "Tasks")">
+                    <button type="submit" class="btn ghost">Export updated file</button>
+                </form>
+                <a class="btn ghost" href="@Url.Action("DynamicProgramming", "Scheduler")">Open DP view</a>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Task</th>
+                        <th>Duration</th>
+                        <th>Productivity</th>
+                        <th>Value per hour</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (int i = 0; i < Model.Count; i++)
+                    {
+                        var task = Model[i];
+                        if (task != null && task.TimeRequired > 0)
+                        {
+                            var ratio = task.ProductivityValue / task.TimeRequired;
+                            <tr>
+                                <td>
+                                    <div style="font-weight:600;">@task.Name</div>
+                                    <div class="muted" style="font-size:0.9rem;">Ready for scheduling</div>
+                                </td>
+                                <td>@task.TimeRequired.ToString("F1")h</td>
+                                <td>@task.ProductivityValue</td>
+                                <td>@ratio.ToString("F2")</td>
+                                <td>
+                                    <form method="post" action="@Url.Action("DeleteTask", "Tasks")" style="display:inline;">
+                                        <input type="hidden" name="index" value="@i">
+                                        <button type="submit" class="btn danger sm" onclick="return confirm('Delete this task?');">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h2 class="panel-title">No tasks yet</h2>
+                <p class="panel-sub">Import a manifest or add a single task to get started.</p>
+            </div>
+            <span class="badge">Empty state</span>
+        </div>
+        <div class="floating-meta" style="margin-top:0.5rem;">
+            <span class="pill">Need sample data? Add one with the form above.</span>
+        </div>
+    </div>
+}

@@ -1,0 +1,7 @@
+5
+15
+Code Review	3.0	9
+Documentation	2.5	6
+Testing	4.0	12
+Planning	1.5	5
+Debugging	0.5	3
